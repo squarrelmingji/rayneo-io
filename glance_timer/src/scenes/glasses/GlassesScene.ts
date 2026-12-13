@@ -1,4 +1,4 @@
-import { Column, InputEvent, KeyEvent, Progress, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
+import { Column, InputEvent, KeyEvent, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
 import {
   canStep,
   formatClock,
@@ -14,7 +14,7 @@ import { G } from "../../theme";
 /**
  * 眼镜端：timer_set / timer_run / timer_done 三屏 + ambient。
  * 四层常驻 Stack，只改叶子 State（opacity / 文案），不增删节点。
- * 镜上 LVGL 限制（真机）：不用 Text res（眼镜端资源池缺键会整批渲染失败）、不用 maxLines、只用 ASCII 符号。
+ * 真机限制：SDK Progress 加 trackHeight/trackColor/fillColor 会中断整屏渲染（自测 2026-12-13），进度条自绘。
  * 焦点自管：无 focusable 节点；旋钮在 onInputEvent 里转成 knob_step / knob_press。
  */
 
@@ -80,7 +80,7 @@ export class GlassesScene extends UIScene {
   private readonly clock = state("");
   private readonly clockColor = state<number>(G.green);
   private readonly runMeta = state("");
-  private readonly progress = state(1);
+  private readonly barW = state<number>(INNER_W); // 自绘进度条填充宽度（SDK Progress 在真机眼镜上会让整屏渲染中断）
   // timer_done
   private readonly doneTitle = state("");
   private readonly doneMeta = state("");
@@ -150,7 +150,7 @@ export class GlassesScene extends UIScene {
       put(this.clock, formatClock(left));
       put(this.clockColor, paused ? G.green40 : G.green);
       put(this.runMeta, paused ? tx("run_paused") : sub);
-      put(this.progress, Math.round((left / s.timer.durationMs) * 1000) / 1000);
+      put(this.barW, Math.round((INNER_W * left) / s.timer.durationMs));
       put(this.runBtns[0].label, tx(paused ? "run_resume" : "run_pause"));
       put(this.runBtns[1].label, tx("run_cancel"));
       this.runBtns.forEach((b, i) => b.setFocused(s.focusIndex === i));
@@ -214,7 +214,7 @@ export class GlassesScene extends UIScene {
 
     const runView = () => this.shell(
       () => Row({ justify: "between", align: "end" }, [big(this.clock, this.clockColor), meta(this.runMeta)]).style({ width: INNER_W, height: 38 }),
-      () => Progress({ value: this.progress, min: 0, max: 1 }).style({ width: INNER_W, height: 8, trackHeight: 4, trackColor: G.green20, fillColor: G.green }),
+      () => Stack({ gravity: "topStart" }, [Column({}, []).style({ width: this.barW, height: 4, background: G.green })]).style({ width: INNER_W, height: 4, background: G.green20 }),
       () => Row({}, [this.runBtns[0].view(), Space(12), this.runBtns[1].view()]).style({ width: INNER_W, height: BTN_H }),
       this.runLayer);
 
