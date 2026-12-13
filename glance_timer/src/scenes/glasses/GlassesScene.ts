@@ -18,9 +18,9 @@ import { G } from "../../theme";
  * 焦点自管：无 focusable 节点；旋钮在 onInputEvent 里转成 knob_step / knob_press。
  */
 
-// 旋钮码（真机实测 2026-12-13，iO 右镜腿；SDK 文档未列）：DOM keyCode。前转 37 = 加长，后转 39 = 缩短，按下 13。
-const NEXT_CODES = new Set([37]);
-const PREV_CODES = new Set([39]);
+// 旋钮码（真机实测 2026-12-13，iO 右镜腿；SDK 文档未列）：DOM keyCode。39 = 加长 / 右移焦点，37 = 缩短 / 左移，按下 13（Ming 真机确认方向）。
+const NEXT_CODES = new Set([39]);
+const PREV_CODES = new Set([37]);
 const OK_CODES = new Set([13]);
 const STEP_DEBOUNCE_MS = 220;
 const PRESS_DEBOUNCE_MS = 280;
