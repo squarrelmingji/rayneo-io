@@ -1,4 +1,4 @@
-import { Column, InputEvent, KeyEvent, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
+import { Column, InputEvent, KeyEvent, Row, TouchEvent, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
 import {
   canStep,
   formatClock,
@@ -25,9 +25,10 @@ const OK_KEYS = new Set(["Enter", " ", "NumpadEnter"]);
 const PREV_CODES = new Set([21, 19]); // DPAD_LEFT, DPAD_UP
 const NEXT_CODES = new Set([22, 20]); // DPAD_RIGHT, DPAD_DOWN
 const OK_CODES = new Set([23, 66, 160]); // DPAD_CENTER, ENTER, NUMPAD_ENTER
+const DEBUG_INPUT = true; // TEMP: echo every input on the hint line to learn knob codes
 const STEP_DEBOUNCE_MS = 220;
 const PRESS_DEBOUNCE_MS = 280;
-const NOTICE_MS = 1_500;
+const NOTICE_MS = 4_000;
 const INNER_W = G.w - 2 * G.padX; // 508
 const BTN_W = 132;
 const BTN_H = 40;
@@ -164,6 +165,15 @@ export class GlassesScene extends UIScene {
   }
 
   protected override onInputEvent(event: InputEvent): void {
+    if (DEBUG_INPUT && event.type !== "imu") {
+      const d = event instanceof KeyEvent
+        ? `key ${event.code} ${event.key ?? "-"}${event.repeat ? " r" : ""}`
+        : event instanceof TouchEvent
+          ? `touch ${event.phase} ${Math.round(event.x)},${Math.round(event.y)}`
+          : event.type;
+      console.log("[glance_timer] input", d);
+      this.showNotice(`IN: ${d}`);
+    }
     if (!(event instanceof KeyEvent) || event.repeat) return super.onInputEvent(event);
     const key = event.key ?? "";
     const now = Date.now();
