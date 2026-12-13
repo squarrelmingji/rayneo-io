@@ -1,7 +1,7 @@
 {
   "app_name": "抬头计时",
   "app_title": "抬头计时",
-  "set_hint": "转动调整 · 按下开始",
+  "set_hint": "转动调整，按下开始",
   "set_unit_min": "分钟",
   "run_pause": "暂停",
   "run_cancel": "取消",

@@ -14,6 +14,7 @@ import { G } from "../../theme";
 /**
  * 眼镜端：timer_set / timer_run / timer_done 三屏 + ambient。
  * 四层常驻 Stack，只改叶子 State（opacity / 文案），不增删节点。
+ * 镜上 LVGL 限制（真机）：不用 Text res（眼镜端资源池缺键会整批渲染失败）、不用 maxLines、只用 ASCII 符号。
  * 焦点自管：无 focusable 节点；旋钮在 onInputEvent 里转成 knob_step / knob_press。
  */
 
@@ -72,8 +73,8 @@ export class GlassesScene extends UIScene {
   private readonly ambientLayer = state(0);
   // timer_set
   private readonly draftText = state("");
-  private readonly prevOpacity = state(1);
-  private readonly nextOpacity = state(1);
+  private readonly prevColor = state<number>(G.green);
+  private readonly nextColor = state<number>(G.green);
   private readonly hint = state("");
   // timer_run
   private readonly clock = state("");
@@ -138,8 +139,8 @@ export class GlassesScene extends UIScene {
     const sub = tx("done_sub", { d: durationLabel(s.timer.durationMs) });
     if (view === "setting") {
       put(this.draftText, durationLabel(s.glassesDraftMs));
-      put(this.prevOpacity, canStep(s.glassesDraftMs, -1) ? 1 : 0.2);
-      put(this.nextOpacity, canStep(s.glassesDraftMs, 1) ? 1 : 0.2);
+      put(this.prevColor, canStep(s.glassesDraftMs, -1) ? G.green : G.green20);
+      put(this.nextColor, canStep(s.glassesDraftMs, 1) ? G.green : G.green20);
       if (this.noticeTimer == null) put(this.hint, tx("set_hint"));
     } else if (view === "running_ambient") {
       put(this.ambient, ambientText(s));
@@ -195,20 +196,20 @@ export class GlassesScene extends UIScene {
 
   protected override buildContent(): UI {
     const meta = (str: State<string>) =>
-      Text({ str, maxLines: 1, align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 });
+      Text({ str, align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 });
     const big = (str: State<string>, color: number | State<number> = G.green) =>
-      Text({ str, maxLines: 1 }).style({ width: 260, height: 38, fontSize: G.primary, textColor: color });
+      Text({ str }).style({ width: 260, height: 38, fontSize: G.primary, textColor: color });
 
     const setView = () => this.shell(
-      () => Row({ justify: "between", align: "end" }, [Space(1), Text({ res: "@strings/app_title", align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 })]).style({ width: INNER_W, height: 38 }),
+      () => Row({ justify: "between", align: "end" }, [Space(1), Text({ str: tx("app_title"), align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 })]).style({ width: INNER_W, height: 38 }),
       () => Row({ justify: "center", align: "center" }, [
-        Text({ str: "‹" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: G.green, opacity: this.prevOpacity }),
+        Text({ str: "<" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: this.prevColor }),
         Space(16),
-        Text({ str: this.draftText, align: "center", maxLines: 1 }).style({ width: 200, height: 38, fontSize: G.primary, textColor: G.green }),
+        Text({ str: this.draftText, align: "center" }).style({ width: 200, height: 38, fontSize: G.primary, textColor: G.green }),
         Space(16),
-        Text({ str: "›" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: G.green, opacity: this.nextOpacity }),
+        Text({ str: ">" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: this.nextColor }),
       ]).style({ width: INNER_W, height: 60 }),
-      () => Row({}, [Text({ str: this.hint, maxLines: 1 }).style({ width: INNER_W, height: 22, fontSize: G.small, textColor: G.green40 })]).style({ width: INNER_W, height: BTN_H }),
+      () => Row({}, [Text({ str: this.hint }).style({ width: INNER_W, height: 22, fontSize: G.small, textColor: G.green40 })]).style({ width: INNER_W, height: BTN_H }),
       this.setLayer);
 
     const runView = () => this.shell(
@@ -226,7 +227,7 @@ export class GlassesScene extends UIScene {
     // ambient：顶中单行胶囊，中央与底部留空
     const ambientView = () => Column({ align: "center" }, [
       Space(16),
-      Stack({}, [Text({ str: this.ambient, align: "center", gravity: "center", maxLines: 1 }).style({ width: 196, height: 36, fontSize: G.meta, textColor: G.green })])
+      Stack({}, [Text({ str: this.ambient, align: "center", gravity: "center" }).style({ width: 196, height: 36, fontSize: G.meta, textColor: G.green })])
         .style({ width: 200, height: 40, borderRadius: 20, padding: 2, background: G.green20 }),
     ]).style({ width: G.w, height: G.h, opacity: this.ambientLayer });
 
