@@ -1,0 +1,45 @@
+## 交接卡
+- from: rayneo-dev
+- to: rayneo-debug
+- app_id: glance_timer
+- status: arch_pending_review
+- artifacts:
+  - app_root: glance_timer/
+  - features.md: 需求文档/glance_timer/features.md
+  - architecture.md: 需求文档/glance_timer/architecture.md
+  - arch_tier: complex
+  - arch_review: pending
+  - delivery_shape: dual
+  - manifest_scenes: { glasses: always, phone: flexible }
+  - preview_bridge: preview/feature/style-bridge.md
+  - gate_read: G1–G5 已读（timer_set / timer_run / timer_done / phone_panel；Layout trees ×6）
+  - restore_audit:
+    - screens: timer_set、timer_run（expanded / paused / ambient）、timer_done（ringing / overdue）→ GlassesScene 四层常驻；phone_panel → PhoneScene（setting | active 路由）
+    - info_tree: 镜上 expanded 三区（header between / mid / footer 左起）、ambient 顶中胶囊，与 bridge 同构；手机 滚轮行 · chip 两行 × 3 · 底部开始；active 大字 + 次行 + 两键
+    - state_events: domain/timer.ts 自 preview model.ts 搬来，事件名不变；新增：重开时早已过点直接 overdue（不补响）
+    - copy: preview copy.ts 28 键 → res/strings zh-CN / en-US（键名 `.` 改 `_`），占位符手动替换
+    - tokens: #44FF66 100/40/20%（预乘黑底：0x1B6629 / 0x0E3314）；字号 32 / 18 / 16；手机 #000 / accent #02A97B
+    - focus: focus_mode app；无 focusable 节点；focusIndex 驱动按钮描边与字色
+  - restore_gaps:
+    - 手机开始键：圆形 → 全宽胶囊大按钮（bridge Non-1:1 已记）
+    - 数字无等宽字（SDK Text 无 tabular / fontWeight）
+    - 镜上提示音：宿主未接通眼镜音频，只在手机响
+    - 取消提示：镜上 hint 行 1.5 秒「已取消」；手机 Toast（不保证送达）
+    - 图标：60×60 白色占位 PNG，待 rayneo-ops 出正式图
+  - layers: domain/ store/ repo/ audio/ scenes/glasses scenes/phone theme.ts strings.ts
+  - data_tiers: 内存 store；本地 storage 键 timer.v1（< 1 KiB）；云端 无
+  - auth_scheme: none
+  - permissions: []（lint 通过）
+  - reliability: endAt 计时；storage 去重写 + 校验读；两 Scene 幂等 teardown（registerSceneCleanup + onDispose）；最后退订停 tick 与提示音；启动读存储 800 ms 超时兜底
+  - platform_audit: KV / 字号 / 单色 / ≤1Hz 镜上改字 已核对
+  - locales: zh, en
+  - sdk_version: @rayneo/rapp-packs 1.0.0
+  - api_checked: node_modules/@rayneo/rapp-packs/api/index.d.ts + docs/en-us
+  - rpk: glance_timer/build/glance_timer.rpk（20916 B，sha256 0392b9b1d92360d3aeb911a3fca05e0e0be8f6ee86b75ede00d21792b8083650，development 签名）
+  - build: lint / check / build 通过；node test/timer.test.ts 通过
+  - verify_evidence: build_only（已验：静态检查、构建、领域逻辑自检；未验：模拟器、真机、旋钮码、提示音、重开恢复、后台到点）
+  - release_signed: pending（需 Ming 定 release 密钥；rapp signing init 不可逆）
+  - version: 0.1.0+1
+  - version_bump: none
+  - risks: architecture.md §11 第 1–4 项
+- user_next: 回家后 DevTool「导入 RPK」装 build/glance_timer.rpk，按 §11 真机核对；通过后开 rayneo-debug。

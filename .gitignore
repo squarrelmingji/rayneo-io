@@ -1,0 +1,30 @@
+# secrets (rayneo-ops reads ARK_API_KEY from .env)
+.env
+.env.*
+!.env.example
+
+node_modules/
+build/
+dist/
+preview/node_modules/
+preview/dist/
+
+# signing private keys (public developer-public.spki.der stays tracked)
+*.pem
+
+# RayNeo vendor content: no license to republish. Restore with scripts/restore-vendor.mjs
+/.claude/skills/rayneo-*/
+/.agents/skills/rayneo-*/
+/preview/*
+!/preview/feature/
+/preview/feature/*
+!/preview/feature/src/
+!/preview/feature/style-bridge.md
+
+# host-specific agent wiring (absolute paths)
+/.mcp.json
+/.codex/
+/.claude/settings.local.json
+/preview/feature/src/fixture-glasses-main.ts
+/preview/feature/src/index-main.ts
+/preview/feature/src/scenes/fixture-hud.ts
