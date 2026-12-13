@@ -107,9 +107,10 @@ src/
 
 ## 11. 风险与待验证
 
+0. SDK `Progress` 带 trackHeight/trackColor/fillColor 会让真机眼镜整屏渲染中断（自测 2026-12-13）；进度条已自绘。
 1. 眼镜 Scene 隐藏（回 Launcher）但应用未退出时，`setTimeout` 是否继续、到点能否提醒（features 待验证 1）。模拟器 / 真机测。
 2. 提示音：SDK 1.0.0 宿主只接通手机扬声器，眼镜音频未接通 → 本期只播手机（WAV）。眼镜接通后改 `targets`。
-3. SDK 未公开旋钮 KeyEvent 码。现兼容键名（Arrow*/Enter）与 Android 码（19–23/66/160）；未识别键打日志 `[glance_timer] unhandled key` 后交还宿主。真机看日志校准，转向相反在 GlassesScene 映射层翻转。
+3. 旋钮码（真机实测 2026-12-13）：前转 37 = 加长，后转 39 = 缩短，按下 13（DOM keyCode）。已落 GlassesScene。
 4. 手机滚轮：SDK `Wheel` 的触摸手感（固定行高吸附、无惯性）是否可接受。
 5. 提示音素材：本期用代码生成的短正弦 WAV（自制，无版权问题）。
 6. 本机无 Linux 模拟器：运行验证在 Windows 模拟器或真机做；本次交付层级 = 静态构建 + 逻辑单测。

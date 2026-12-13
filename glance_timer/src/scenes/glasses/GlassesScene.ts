@@ -1,4 +1,4 @@
-import { Column, InputEvent, KeyEvent, Row, TouchEvent, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
+import { Column, InputEvent, KeyEvent, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
 import {
   canStep,
   formatClock,
@@ -18,17 +18,13 @@ import { G } from "../../theme";
  * 焦点自管：无 focusable 节点；旋钮在 onInputEvent 里转成 knob_step / knob_press。
  */
 
-// 旋钮码未在 SDK 文档列出：兼容键名与 Android keycode，真机日志校准（architecture §11-3）
-const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
-const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
-const OK_KEYS = new Set(["Enter", " ", "NumpadEnter"]);
-const PREV_CODES = new Set([21, 19]); // DPAD_LEFT, DPAD_UP
-const NEXT_CODES = new Set([22, 20]); // DPAD_RIGHT, DPAD_DOWN
-const OK_CODES = new Set([23, 66, 160]); // DPAD_CENTER, ENTER, NUMPAD_ENTER
-const DEBUG_INPUT = true; // TEMP: echo every input on the hint line to learn knob codes
+// 旋钮码（真机实测 2026-12-13，iO 右镜腿；SDK 文档未列）：DOM keyCode。前转 37 = 加长，后转 39 = 缩短，按下 13。
+const NEXT_CODES = new Set([37]);
+const PREV_CODES = new Set([39]);
+const OK_CODES = new Set([13]);
 const STEP_DEBOUNCE_MS = 220;
 const PRESS_DEBOUNCE_MS = 280;
-const NOTICE_MS = 4_000;
+const NOTICE_MS = 1_500;
 const INNER_W = G.w - 2 * G.padX; // 508
 const BTN_W = 132;
 const BTN_H = 40;
@@ -165,32 +161,22 @@ export class GlassesScene extends UIScene {
   }
 
   protected override onInputEvent(event: InputEvent): void {
-    if (DEBUG_INPUT && event.type !== "imu") {
-      const d = event instanceof KeyEvent
-        ? `key ${event.code} ${event.key ?? "-"}${event.repeat ? " r" : ""}`
-        : event instanceof TouchEvent
-          ? `touch ${event.phase} ${Math.round(event.x)},${Math.round(event.y)}`
-          : event.type;
-      console.log("[glance_timer] input", d);
-      this.showNotice(`IN: ${d}`);
-    }
     if (!(event instanceof KeyEvent) || event.repeat) return super.onInputEvent(event);
-    const key = event.key ?? "";
     const now = Date.now();
-    const dir = PREV_KEYS.has(key) || PREV_CODES.has(event.code) ? -1 : NEXT_KEYS.has(key) || NEXT_CODES.has(event.code) ? 1 : 0;
+    const dir = NEXT_CODES.has(event.code) ? 1 : PREV_CODES.has(event.code) ? -1 : 0;
     if (dir !== 0) {
       if (now - this.lastStepAt < STEP_DEBOUNCE_MS) return;
       this.lastStepAt = now;
       dispatch({ type: "knob_step", dir });
       return;
     }
-    if (OK_KEYS.has(key) || OK_CODES.has(event.code)) {
+    if (OK_CODES.has(event.code)) {
       if (now - this.lastPressAt < PRESS_DEBOUNCE_MS) return;
       this.lastPressAt = now;
       dispatch({ type: "knob_press" });
       return;
     }
-    console.log("[glance_timer] unhandled key", event.code, key); // 真机校准旋钮码用
+    console.log("[glance_timer] unhandled key", event.code, event.key);
     super.onInputEvent(event); // back / 长按 / 未知键交还宿主
   }
 
