@@ -2,7 +2,7 @@
 - from: rayneo-dev
 - to: rayneo-debug
 - app_id: glance_timer
-- status: arch_pending_review
+- status: waiting_user_confirm
 - artifacts:
   - app_root: glance_timer/
   - features.md: 需求文档/glance_timer/features.md
@@ -35,11 +35,11 @@
   - locales: zh, en
   - sdk_version: @rayneo/rapp-packs 1.0.0
   - api_checked: node_modules/@rayneo/rapp-packs/api/index.d.ts + docs/en-us
-  - rpk: glance_timer/build/glance_timer.rpk（20916 B，sha256 0392b9b1d92360d3aeb911a3fca05e0e0be8f6ee86b75ede00d21792b8083650，development 签名）
+  - rpk: glance_timer/build/glance_timer.rpk（development 签名，按机器本地 dev key；哈希随构建机变，不入卡）
   - build: lint / check / build 通过；node test/timer.test.ts 通过
-  - verify_evidence: build_only（已验：静态检查、构建、领域逻辑自检；未验：模拟器、真机、旋钮码、提示音、重开恢复、后台到点）
+  - verify_evidence: real_device（Ming 2026-12-14，iO + 手机 0.1.0+7。已验：镜上渲染、旋钮方向 39 加长 / 37 缩短、按下开始、5 秒收成胶囊、暂停 / 取消、1 分钟到点 Time's up + Done / +1 min、手机提示音。未验：模拟器、重开恢复、后台到点）
   - release_signed: pending（需 Ming 定 release 密钥；rapp signing init 不可逆）
-  - version: 0.1.0+1
-  - version_bump: none
+  - version: 0.1.0+7
+  - version_bump: patch（+1 到 +7 为真机调试构建）
   - risks: architecture.md §11 第 1–4 项
-- user_next: 回家后 DevTool「导入 RPK」装 build/glance_timer.rpk，按 §11 真机核对；通过后开 rayneo-debug。
+- user_next: PR 合入 main 后开 rayneo-debug；补测重开恢复与后台到点。

@@ -1,4 +1,4 @@
-import { Column, InputEvent, KeyEvent, Progress, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
+import { Column, InputEvent, KeyEvent, Row, Space, Stack, Text, UIScene, appContext, type State, state, timers, type UI } from "rapp";
 import {
   canStep,
   formatClock,
@@ -14,16 +14,14 @@ import { G } from "../../theme";
 /**
  * 眼镜端：timer_set / timer_run / timer_done 三屏 + ambient。
  * 四层常驻 Stack，只改叶子 State（opacity / 文案），不增删节点。
+ * 真机限制：SDK Progress 加 trackHeight/trackColor/fillColor 会中断整屏渲染（自测 2026-12-13），进度条自绘。
  * 焦点自管：无 focusable 节点；旋钮在 onInputEvent 里转成 knob_step / knob_press。
  */
 
-// 旋钮码未在 SDK 文档列出：兼容键名与 Android keycode，真机日志校准（architecture §11-3）
-const PREV_KEYS = new Set(["ArrowLeft", "ArrowUp"]);
-const NEXT_KEYS = new Set(["ArrowRight", "ArrowDown"]);
-const OK_KEYS = new Set(["Enter", " ", "NumpadEnter"]);
-const PREV_CODES = new Set([21, 19]); // DPAD_LEFT, DPAD_UP
-const NEXT_CODES = new Set([22, 20]); // DPAD_RIGHT, DPAD_DOWN
-const OK_CODES = new Set([23, 66, 160]); // DPAD_CENTER, ENTER, NUMPAD_ENTER
+// 旋钮码（真机实测 2026-12-13，iO 右镜腿；SDK 文档未列）：DOM keyCode。39 = 加长 / 右移焦点，37 = 缩短 / 左移，按下 13（Ming 真机确认方向）。
+const NEXT_CODES = new Set([39]);
+const PREV_CODES = new Set([37]);
+const OK_CODES = new Set([13]);
 const STEP_DEBOUNCE_MS = 220;
 const PRESS_DEBOUNCE_MS = 280;
 const NOTICE_MS = 1_500;
@@ -72,14 +70,14 @@ export class GlassesScene extends UIScene {
   private readonly ambientLayer = state(0);
   // timer_set
   private readonly draftText = state("");
-  private readonly prevOpacity = state(1);
-  private readonly nextOpacity = state(1);
+  private readonly prevColor = state<number>(G.green);
+  private readonly nextColor = state<number>(G.green);
   private readonly hint = state("");
   // timer_run
   private readonly clock = state("");
   private readonly clockColor = state<number>(G.green);
   private readonly runMeta = state("");
-  private readonly progress = state(1);
+  private readonly barW = state<number>(INNER_W); // 自绘进度条填充宽度（SDK Progress 在真机眼镜上会让整屏渲染中断）
   // timer_done
   private readonly doneTitle = state("");
   private readonly doneMeta = state("");
@@ -138,8 +136,8 @@ export class GlassesScene extends UIScene {
     const sub = tx("done_sub", { d: durationLabel(s.timer.durationMs) });
     if (view === "setting") {
       put(this.draftText, durationLabel(s.glassesDraftMs));
-      put(this.prevOpacity, canStep(s.glassesDraftMs, -1) ? 1 : 0.2);
-      put(this.nextOpacity, canStep(s.glassesDraftMs, 1) ? 1 : 0.2);
+      put(this.prevColor, canStep(s.glassesDraftMs, -1) ? G.green : G.green20);
+      put(this.nextColor, canStep(s.glassesDraftMs, 1) ? G.green : G.green20);
       if (this.noticeTimer == null) put(this.hint, tx("set_hint"));
     } else if (view === "running_ambient") {
       put(this.ambient, ambientText(s));
@@ -149,7 +147,7 @@ export class GlassesScene extends UIScene {
       put(this.clock, formatClock(left));
       put(this.clockColor, paused ? G.green40 : G.green);
       put(this.runMeta, paused ? tx("run_paused") : sub);
-      put(this.progress, Math.round((left / s.timer.durationMs) * 1000) / 1000);
+      put(this.barW, Math.round((INNER_W * left) / s.timer.durationMs));
       put(this.runBtns[0].label, tx(paused ? "run_resume" : "run_pause"));
       put(this.runBtns[1].label, tx("run_cancel"));
       this.runBtns.forEach((b, i) => b.setFocused(s.focusIndex === i));
@@ -164,22 +162,21 @@ export class GlassesScene extends UIScene {
 
   protected override onInputEvent(event: InputEvent): void {
     if (!(event instanceof KeyEvent) || event.repeat) return super.onInputEvent(event);
-    const key = event.key ?? "";
     const now = Date.now();
-    const dir = PREV_KEYS.has(key) || PREV_CODES.has(event.code) ? -1 : NEXT_KEYS.has(key) || NEXT_CODES.has(event.code) ? 1 : 0;
+    const dir = NEXT_CODES.has(event.code) ? 1 : PREV_CODES.has(event.code) ? -1 : 0;
     if (dir !== 0) {
       if (now - this.lastStepAt < STEP_DEBOUNCE_MS) return;
       this.lastStepAt = now;
       dispatch({ type: "knob_step", dir });
       return;
     }
-    if (OK_KEYS.has(key) || OK_CODES.has(event.code)) {
+    if (OK_CODES.has(event.code)) {
       if (now - this.lastPressAt < PRESS_DEBOUNCE_MS) return;
       this.lastPressAt = now;
       dispatch({ type: "knob_press" });
       return;
     }
-    console.log("[glance_timer] unhandled key", event.code, key); // 真机校准旋钮码用
+    console.log("[glance_timer] unhandled key", event.code, event.key);
     super.onInputEvent(event); // back / 长按 / 未知键交还宿主
   }
 
@@ -195,25 +192,25 @@ export class GlassesScene extends UIScene {
 
   protected override buildContent(): UI {
     const meta = (str: State<string>) =>
-      Text({ str, maxLines: 1, align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 });
+      Text({ str, align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 });
     const big = (str: State<string>, color: number | State<number> = G.green) =>
-      Text({ str, maxLines: 1 }).style({ width: 260, height: 38, fontSize: G.primary, textColor: color });
+      Text({ str }).style({ width: 260, height: 38, fontSize: G.primary, textColor: color });
 
     const setView = () => this.shell(
-      () => Row({ justify: "between", align: "end" }, [Space(1), Text({ res: "@strings/app_title", align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 })]).style({ width: INNER_W, height: 38 }),
+      () => Row({ justify: "between", align: "end" }, [Space(1), Text({ str: tx("app_title"), align: "end" }).style({ width: 240, height: 24, fontSize: G.meta, textColor: G.green40 })]).style({ width: INNER_W, height: 38 }),
       () => Row({ justify: "center", align: "center" }, [
-        Text({ str: "‹" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: G.green, opacity: this.prevOpacity }),
+        Text({ str: "<" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: this.prevColor }),
         Space(16),
-        Text({ str: this.draftText, align: "center", maxLines: 1 }).style({ width: 200, height: 38, fontSize: G.primary, textColor: G.green }),
+        Text({ str: this.draftText, align: "center" }).style({ width: 200, height: 38, fontSize: G.primary, textColor: G.green }),
         Space(16),
-        Text({ str: "›" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: G.green, opacity: this.nextOpacity }),
+        Text({ str: ">" }).style({ width: 24, height: 38, fontSize: G.primary, textColor: this.nextColor }),
       ]).style({ width: INNER_W, height: 60 }),
-      () => Row({}, [Text({ str: this.hint, maxLines: 1 }).style({ width: INNER_W, height: 22, fontSize: G.small, textColor: G.green40 })]).style({ width: INNER_W, height: BTN_H }),
+      () => Row({}, [Text({ str: this.hint }).style({ width: INNER_W, height: 22, fontSize: G.small, textColor: G.green40 })]).style({ width: INNER_W, height: BTN_H }),
       this.setLayer);
 
     const runView = () => this.shell(
       () => Row({ justify: "between", align: "end" }, [big(this.clock, this.clockColor), meta(this.runMeta)]).style({ width: INNER_W, height: 38 }),
-      () => Progress({ value: this.progress, min: 0, max: 1 }).style({ width: INNER_W, height: 8, trackHeight: 4, trackColor: G.green20, fillColor: G.green }),
+      () => Stack({ gravity: "topStart" }, [Column({}, []).style({ width: this.barW, height: 4, background: G.green })]).style({ width: INNER_W, height: 4, background: G.green20 }),
       () => Row({}, [this.runBtns[0].view(), Space(12), this.runBtns[1].view()]).style({ width: INNER_W, height: BTN_H }),
       this.runLayer);
 
@@ -226,7 +223,7 @@ export class GlassesScene extends UIScene {
     // ambient：顶中单行胶囊，中央与底部留空
     const ambientView = () => Column({ align: "center" }, [
       Space(16),
-      Stack({}, [Text({ str: this.ambient, align: "center", gravity: "center", maxLines: 1 }).style({ width: 196, height: 36, fontSize: G.meta, textColor: G.green })])
+      Stack({}, [Text({ str: this.ambient, align: "center", gravity: "center" }).style({ width: 196, height: 36, fontSize: G.meta, textColor: G.green })])
         .style({ width: 200, height: 40, borderRadius: 20, padding: 2, background: G.green20 }),
     ]).style({ width: G.w, height: G.h, opacity: this.ambientLayer });
 

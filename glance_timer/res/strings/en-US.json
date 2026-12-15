@@ -1,7 +1,7 @@
 {
   "app_name": "Glance Timer",
   "app_title": "Glance Timer",
-  "set_hint": "Turn to adjust · Press to start",
+  "set_hint": "Turn to adjust, press to start",
   "set_unit_min": "min",
   "run_pause": "Pause",
   "run_cancel": "Cancel",
